@@ -169,9 +169,13 @@ export function RecentLogs({ dailySummary, onUpdateLog, onDeleteLog }: RecentLog
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
-                      <DropdownMenuItem onClick={() => handleEditLog(log)}>
+                      <DropdownMenuItem 
+                        onClick={() => handleEditLog(log)}
+                        disabled={log.isAiGenerated}
+                      >
                         <Pencil className="mr-2 h-4 w-4" />
                         Edit
+                        {log.isAiGenerated && <span className="ml-auto text-xs opacity-60">(AI)</span>}
                       </DropdownMenuItem>
                       <DropdownMenuItem 
                         onClick={() => handleDeleteLog(log.id)}
