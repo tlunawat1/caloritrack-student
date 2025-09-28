@@ -25,7 +25,7 @@ export function FoodLogManager({ foodLogs, onUpdateLog, onDeleteLog, onBulkDelet
   const [selectedLogs, setSelectedLogs] = useState<Set<string>>(new Set());
   const [bulkDeleteConfirm, setBulkDeleteConfirm] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
-  const [dateFilter, setDateFilter] = useState('');
+  const [dateFilter, setDateFilter] = useState('all');
   const [mealFilter, setMealFilter] = useState('all');
   const [editForm, setEditForm] = useState({
     foodName: '',
@@ -53,7 +53,7 @@ export function FoodLogManager({ foodLogs, onUpdateLog, onDeleteLog, onBulkDelet
     }
 
     // Filter by date
-    if (dateFilter) {
+    if (dateFilter && dateFilter !== 'all') {
       logs = logs.filter(log => log.date === dateFilter);
     }
 
@@ -135,7 +135,7 @@ export function FoodLogManager({ foodLogs, onUpdateLog, onDeleteLog, onBulkDelet
 
   const clearFilters = () => {
     setSearchTerm('');
-    setDateFilter('');
+    setDateFilter('all');
     setMealFilter('all');
     setSelectedLogs(new Set());
   };
@@ -173,7 +173,7 @@ export function FoodLogManager({ foodLogs, onUpdateLog, onDeleteLog, onBulkDelet
                   <SelectValue placeholder="All dates" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">All dates</SelectItem>
+                  <SelectItem value="all">All dates</SelectItem>
                   {availableDates.map((date) => (
                     <SelectItem key={date} value={date}>
                       {formatDisplayDate(date)}
