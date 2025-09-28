@@ -39,8 +39,8 @@ export function FoodSearch({ onFoodLog }: FoodSearchProps) {
   const handleImageUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (file) {
-      if (file.size > 10 * 1024 * 1024) { // 10MB limit
-        toast.error('Image size must be less than 10MB');
+      if (file.size > 5 * 1024 * 1024) { // Reduced to 5MB limit to help with processing
+        toast.error('Image size must be less than 5MB');
         return;
       }
       
@@ -70,39 +70,61 @@ export function FoodSearch({ onFoodLog }: FoodSearchProps) {
     }
   };
 
+  const resizeImage = (file: File, maxWidth: number = 800, maxHeight: number = 800, quality: number = 0.8): Promise<string> => {
+    return new Promise((resolve) => {
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      const img = new Image();
+      
+      img.onload = () => {
+        // Calculate new dimensions
+        let { width, height } = img;
+        
+        if (width > height) {
+          if (width > maxWidth) {
+            height = (height * maxWidth) / width;
+            width = maxWidth;
+          }
+        } else {
+          if (height > maxHeight) {
+            width = (width * maxHeight) / height;
+            height = maxHeight;
+          }
+        }
+        
+        canvas.width = width;
+        canvas.height = height;
+        
+        // Draw and compress
+        ctx?.drawImage(img, 0, 0, width, height);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      };
+      
+      img.src = URL.createObjectURL(file);
+    });
+  };
+
   const analyzeImage = async () => {
     if (!selectedImage) return;
     
     setIsAnalyzing(true);
     try {
-      // Convert image to base64 for AI analysis
-      const base64Image = imagePreview.split(',')[1];
+      // Resize image to reduce token usage
+      const resizedImageDataUrl = await resizeImage(selectedImage, 512, 512, 0.7);
+      const base64Image = resizedImageDataUrl.split(',')[1];
       
       if (!base64Image) {
         throw new Error('Failed to process image');
       }
 
-      // Build prompt using the required window.spark.llmPrompt template
-      const prompt = window.spark.llmPrompt([`You are a nutrition expert analyzing food images. Analyze this food image and provide:
+      // Build prompt using the required window.spark.llmPrompt template - more concise to reduce tokens
+      const prompt = window.spark.llmPrompt(
+        ["Analyze this food image and return ONLY valid JSON:\n\n{\n  \"foodName\": \"specific food name\",\n  \"calories\": estimated_calories_number,\n  \"description\": \"brief food description\", \n  \"confidence\": confidence_1_to_10,\n  \"portionSize\": \"portion estimate\",\n  \"unit\": \"suggested unit\"\n}\n\nImage data: ", ""],
+        base64Image
+      );
 
-1. Food identification (be as specific as possible)
-2. Estimated portion size and calories  
-3. Brief description of what you see
-4. Confidence level (1-10)
-
-Please respond in JSON format with this structure:
-{
-  "foodName": "specific food name",
-  "calories": estimated_calories_as_number,
-  "description": "brief description of the food and portion", 
-  "confidence": confidence_score_1_to_10,
-  "portionSize": "estimated portion description",
-  "unit": "suggested unit (pieces, grams, cups, etc)"
-}
-
-Base64 image: `, ''], base64Image);
-
-      const response = await window.spark.llm(prompt, 'gpt-4o', true);
+      // Use gpt-4o-mini which has higher token limits and is more cost-effective
+      const response = await window.spark.llm(prompt, 'gpt-4o-mini', true);
       
       if (!response || response.trim() === '') {
         throw new Error('No response from AI analysis');
@@ -144,7 +166,19 @@ Base64 image: `, ''], base64Image);
       toast.success('Food analyzed successfully!');
     } catch (error) {
       console.error('Error analyzing image:', error);
-      const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+      let errorMessage = 'Unknown error occurred';
+      
+      if (error instanceof Error) {
+        errorMessage = error.message;
+        
+        // Handle specific API errors
+        if (errorMessage.includes('413') || errorMessage.includes('tokens_limit_reached')) {
+          errorMessage = 'Image too complex to analyze. Try a simpler, clearer photo of the food.';
+        } else if (errorMessage.includes('400') || errorMessage.includes('invalid')) {
+          errorMessage = 'Image format not supported. Please use JPG or PNG.';
+        }
+      }
+      
       toast.error(`Failed to analyze image: ${errorMessage}. Please try again.`);
       setAiAnalysisResult(null);
     } finally {
@@ -399,6 +433,9 @@ Base64 image: `, ''], base64Image);
             {/* Image Upload */}
             <div className="space-y-2">
               <Label>Upload Food Photo</Label>
+              <div className="text-xs text-muted-foreground mb-2 p-2 bg-secondary rounded">
+                💡 <strong>Tips for better results:</strong> Use good lighting, center the food, avoid busy backgrounds, and make sure text/labels are visible if present.
+              </div>
               <div 
                 className="border-2 border-dashed border-border rounded-lg p-6 text-center cursor-pointer hover:border-primary/50 transition-colors"
                 onClick={() => fileInputRef.current?.click()}
@@ -429,7 +466,7 @@ Base64 image: `, ''], base64Image);
                       Click to upload a photo of your food
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      Supports JPG, PNG, WebP (max 10MB)
+                      Supports JPG, PNG, WebP (max 5MB)
                     </p>
                   </div>
                 )}
