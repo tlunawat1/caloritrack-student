@@ -160,7 +160,8 @@ export function FoodSearch({ onFoodLog }: FoodSearchProps) {
 
       // Auto-fill the form with AI results
       setSearchQuery(analysis.foodName);
-      setAmount(analysis.portionSize?.match(/\d+\.?\d*/)?.[0] || '1');
+      const extractedAmount = analysis.portionSize?.match(/\d+/)?.[0] || '1'; // Extract only whole numbers
+      setAmount(extractedAmount);
       setUnit(analysis.unit || 'serving');
       
       toast.success('Food analyzed successfully!');
@@ -194,7 +195,7 @@ export function FoodSearch({ onFoodLog }: FoodSearchProps) {
 
     setIsLogging(true);
     try {
-      const parsedAmount = parseFloat(amount) || 1;
+      const parsedAmount = parseInt(amount) || 1;
       const calculatedCalories = Math.round(aiAnalysisResult.calories * parsedAmount);
 
       const foodLog = {
@@ -244,7 +245,7 @@ export function FoodSearch({ onFoodLog }: FoodSearchProps) {
     setSearchResults([]);
     setSearchQuery(food.name);
     if (food.common_serving) {
-      setAmount(food.common_serving.amount.toString());
+      setAmount(Math.round(food.common_serving.amount).toString());
       setUnit(food.common_serving.unit);
     } else {
       setAmount('100');
@@ -259,15 +260,15 @@ export function FoodSearch({ onFoodLog }: FoodSearchProps) {
 
     try {
       const calories = selectedFood.common_serving && unit === selectedFood.common_serving.unit
-        ? Math.round(selectedFood.common_serving.calories * parseFloat(amount))
-        : calculateCalories(selectedFood.calories_per_100g, parseFloat(amount), unit);
+        ? Math.round(selectedFood.common_serving.calories * parseInt(amount))
+        : calculateCalories(selectedFood.calories_per_100g, parseInt(amount), unit);
 
       const foodLog = {
         id: generateId(),
         foodId: selectedFood.id,
         foodName: selectedFood.name,
         calories,
-        amount: parseFloat(amount),
+        amount: parseInt(amount),
         unit,
         mealType,
         timestamp: new Date().toISOString(),
@@ -293,10 +294,10 @@ export function FoodSearch({ onFoodLog }: FoodSearchProps) {
     if (!selectedFood || !amount || !unit) return 0;
 
     if (selectedFood.common_serving && unit === selectedFood.common_serving.unit) {
-      return Math.round(selectedFood.common_serving.calories * parseFloat(amount));
+      return Math.round(selectedFood.common_serving.calories * parseInt(amount));
     }
     
-    return calculateCalories(selectedFood.calories_per_100g, parseFloat(amount), unit);
+    return calculateCalories(selectedFood.calories_per_100g, parseInt(amount), unit);
   };
 
   return (
@@ -372,10 +373,16 @@ export function FoodSearch({ onFoodLog }: FoodSearchProps) {
                       id="amount"
                       type="number"
                       value={amount}
-                      onChange={(e) => setAmount(e.target.value)}
+                      onChange={(e) => {
+                        const value = e.target.value;
+                        // Only allow whole numbers
+                        if (value === '' || /^\d+$/.test(value)) {
+                          setAmount(value);
+                        }
+                      }}
                       placeholder="1"
-                      min="0.1"
-                      step="0.1"
+                      min="1"
+                      step="1"
                     />
                   </div>
                   <div className="space-y-2">
@@ -546,10 +553,16 @@ export function FoodSearch({ onFoodLog }: FoodSearchProps) {
                       id="ai-amount"
                       type="number"
                       value={amount}
-                      onChange={(e) => setAmount(e.target.value)}
+                      onChange={(e) => {
+                        const value = e.target.value;
+                        // Only allow whole numbers
+                        if (value === '' || /^\d+$/.test(value)) {
+                          setAmount(value);
+                        }
+                      }}
                       placeholder="1"
-                      min="0.1"
-                      step="0.1"
+                      min="1"
+                      step="1"
                     />
                   </div>
                   <div className="space-y-2">
@@ -586,7 +599,7 @@ export function FoodSearch({ onFoodLog }: FoodSearchProps) {
                     <div className="flex justify-between items-center">
                       <span className="font-medium">Adjusted Calories:</span>
                       <span className="text-xl font-bold text-primary">
-                        {Math.round(aiAnalysisResult.calories * parseFloat(amount || '1'))} cal
+                        {Math.round(aiAnalysisResult.calories * parseInt(amount || '1'))} cal
                       </span>
                     </div>
                   </div>

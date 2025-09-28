@@ -95,7 +95,12 @@ export function FoodLogManager({ foodLogs, onUpdateLog, onDeleteLog, onBulkDelet
   const handleAmountChange = (newAmount: string) => {
     if (!editingLog) return;
     
-    const newAmountNum = parseFloat(newAmount) || 0;
+    // Only allow whole numbers
+    if (newAmount !== '' && !/^\d+$/.test(newAmount)) {
+      return;
+    }
+    
+    const newAmountNum = parseInt(newAmount) || 0;
     let newCalories = 0;
 
     // Try to find the food item in the database to get accurate calorie calculation
@@ -128,7 +133,7 @@ export function FoodLogManager({ foodLogs, onUpdateLog, onDeleteLog, onBulkDelet
     onUpdateLog(editingLog.id, {
       foodName: editForm.foodName,
       calories: parseInt(editForm.calories) || 0,
-      amount: parseFloat(editForm.amount) || 0,
+      amount: parseInt(editForm.amount) || 0,
       unit: editForm.unit,
       mealType: editForm.mealType
     });
@@ -433,7 +438,8 @@ export function FoodLogManager({ foodLogs, onUpdateLog, onDeleteLog, onBulkDelet
                 <Input
                   id="edit-amount"
                   type="number"
-                  step="0.1"
+                  step="1"
+                  min="1"
                   value={editForm.amount}
                   onChange={(e) => handleAmountChange(e.target.value)}
                 />
