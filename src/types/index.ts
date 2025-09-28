@@ -8,6 +8,8 @@ export interface FoodLog {
   mealType: 'breakfast' | 'lunch' | 'dinner' | 'snack';
   timestamp: string;
   date: string; // YYYY-MM-DD format
+  isAiGenerated?: boolean; // Flag for AI-analyzed foods
+  confidence?: number; // AI confidence score (0-10)
 }
 
 export interface UserProfile {

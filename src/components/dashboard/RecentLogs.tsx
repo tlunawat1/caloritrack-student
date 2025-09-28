@@ -8,7 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { DailySummary, FoodLog, MEAL_TYPES } from '@/types';
 import { formatTime } from '@/lib/utils-calories';
-import { Pencil, Trash, DotsThree } from '@phosphor-icons/react';
+import { Robot, Pencil, Trash, DotsThree } from '@phosphor-icons/react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 
 interface RecentLogsProps {
@@ -104,6 +104,12 @@ export function RecentLogs({ dailySummary, onUpdateLog, onDeleteLog }: RecentLog
                     <span className="font-medium text-foreground">
                       {log.foodName}
                     </span>
+                    {log.isAiGenerated && (
+                      <div className="flex items-center space-x-1">
+                        <Robot className="h-3 w-3 text-accent" />
+                        <span className="text-xs text-accent">AI</span>
+                      </div>
+                    )}
                     <Badge className={getMealColor(log.mealType)}>
                       {log.mealType}
                     </Badge>
