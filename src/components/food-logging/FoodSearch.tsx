@@ -78,11 +78,15 @@ export function FoodSearch({ onFoodLog }: FoodSearchProps) {
       // Convert image to base64 for AI analysis
       const base64Image = imagePreview.split(',')[1];
       
-      // Build prompt string directly
-      const promptText = `You are a nutrition expert analyzing food images. Analyze this food image and provide:
+      if (!base64Image) {
+        throw new Error('Failed to process image');
+      }
+
+      // Build prompt using the required window.spark.llmPrompt template
+      const prompt = window.spark.llmPrompt([`You are a nutrition expert analyzing food images. Analyze this food image and provide:
 
 1. Food identification (be as specific as possible)
-2. Estimated portion size and calories
+2. Estimated portion size and calories  
 3. Brief description of what you see
 4. Confidence level (1-10)
 
@@ -90,22 +94,46 @@ Please respond in JSON format with this structure:
 {
   "foodName": "specific food name",
   "calories": estimated_calories_as_number,
-  "description": "brief description of the food and portion",
+  "description": "brief description of the food and portion", 
   "confidence": confidence_score_1_to_10,
   "portionSize": "estimated portion description",
   "unit": "suggested unit (pieces, grams, cups, etc)"
 }
 
-Base64 image: ${base64Image}`;
+Base64 image: `, ''], base64Image);
 
-      const response = await window.spark.llm(promptText, 'gpt-4o', true);
-      const analysis = JSON.parse(response);
+      const response = await window.spark.llm(prompt, 'gpt-4o', true);
+      
+      if (!response || response.trim() === '') {
+        throw new Error('No response from AI analysis');
+      }
+
+      let analysis;
+      try {
+        analysis = JSON.parse(response);
+      } catch (parseError) {
+        console.error('Failed to parse AI response:', response);
+        throw new Error('Invalid response format from AI analysis');
+      }
+      
+      // Validate response structure with better checks
+      if (!analysis || typeof analysis !== 'object') {
+        throw new Error('Invalid AI response structure');
+      }
+      
+      if (!analysis.foodName || typeof analysis.foodName !== 'string' || analysis.foodName.trim() === '') {
+        throw new Error('AI could not identify the food in the image');
+      }
+      
+      if (typeof analysis.calories !== 'number' || analysis.calories <= 0) {
+        throw new Error('AI could not determine valid calorie information');
+      }
       
       setAiAnalysisResult({
         foodName: analysis.foodName,
-        calories: analysis.calories,
-        description: analysis.description,
-        confidence: analysis.confidence
+        calories: Math.round(analysis.calories),
+        description: analysis.description || '',
+        confidence: Math.min(Math.max(analysis.confidence || 5, 1), 10)
       });
 
       // Auto-fill the form with AI results
@@ -116,23 +144,31 @@ Base64 image: ${base64Image}`;
       toast.success('Food analyzed successfully!');
     } catch (error) {
       console.error('Error analyzing image:', error);
-      toast.error('Failed to analyze image. Please try again.');
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+      toast.error(`Failed to analyze image: ${errorMessage}. Please try again.`);
+      setAiAnalysisResult(null);
     } finally {
       setIsAnalyzing(false);
     }
   };
 
   const handleLogFromImage = async () => {
-    if (!aiAnalysisResult || !selectedImage || !mealType) return;
+    if (!aiAnalysisResult || !selectedImage || !mealType) {
+      toast.error('Missing required information for logging');
+      return;
+    }
 
     setIsLogging(true);
     try {
+      const parsedAmount = parseFloat(amount) || 1;
+      const calculatedCalories = Math.round(aiAnalysisResult.calories * parsedAmount);
+
       const foodLog = {
         id: generateId(),
         foodId: `ai-${Date.now()}`, // Generate unique ID for AI-analyzed food
         foodName: aiAnalysisResult.foodName,
-        calories: aiAnalysisResult.calories,
-        amount: parseFloat(amount) || 1,
+        calories: calculatedCalories,
+        amount: parsedAmount,
         unit: unit || 'serving',
         mealType,
         timestamp: new Date().toISOString(),
@@ -148,10 +184,12 @@ Base64 image: ${base64Image}`;
       setSearchQuery('');
       setAmount('1');
       setUnit('');
-      toast.success(`Logged ${aiAnalysisResult.foodName} (${aiAnalysisResult.calories} cal)`);
+      setAiAnalysisResult(null);
+      
+      toast.success(`Logged ${aiAnalysisResult.foodName} (${calculatedCalories} cal)`);
     } catch (error) {
       console.error('Error logging AI food:', error);
-      toast.error('Failed to log food');
+      toast.error('Failed to log food. Please try again.');
     } finally {
       setIsLogging(false);
     }
@@ -431,10 +469,23 @@ Base64 image: ${base64Image}`;
                 <div className="p-4 bg-accent/10 border border-accent/20 rounded-lg">
                   <div className="flex justify-between items-start mb-2">
                     <h3 className="font-semibold text-accent-foreground">AI Analysis Results</h3>
-                    <span className="text-xs bg-accent text-accent-foreground px-2 py-1 rounded">
+                    <span className={`text-xs px-2 py-1 rounded ${
+                      aiAnalysisResult.confidence >= 7 
+                        ? 'bg-green-500/20 text-green-700 border border-green-200' 
+                        : aiAnalysisResult.confidence >= 5
+                        ? 'bg-yellow-500/20 text-yellow-700 border border-yellow-200'
+                        : 'bg-red-500/20 text-red-700 border border-red-200'
+                    }`}>
                       {Math.round(aiAnalysisResult.confidence * 10)}% confidence
                     </span>
                   </div>
+                  
+                  {aiAnalysisResult.confidence < 5 && (
+                    <div className="mb-3 p-2 bg-yellow-50 border border-yellow-200 rounded text-sm text-yellow-800">
+                      ⚠️ Low confidence analysis. Please verify the food identification and calories before logging.
+                    </div>
+                  )}
+                  
                   <div className="space-y-2">
                     <div className="flex justify-between">
                       <span className="font-medium">Food:</span>
