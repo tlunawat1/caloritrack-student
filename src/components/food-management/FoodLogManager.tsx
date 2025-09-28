@@ -32,7 +32,9 @@ export function FoodLogManager({ foodLogs, onUpdateLog, onDeleteLog, onBulkDelet
     calories: '',
     amount: '',
     unit: '',
-    mealType: 'breakfast' as 'breakfast' | 'lunch' | 'dinner' | 'snack'
+    mealType: 'breakfast' as 'breakfast' | 'lunch' | 'dinner' | 'snack',
+    originalAmount: 1, // Store original amount for calorie calculations
+    originalCalories: 0 // Store original calories for calculations
   });
 
   // Get unique dates for filter dropdown
@@ -83,8 +85,25 @@ export function FoodLogManager({ foodLogs, onUpdateLog, onDeleteLog, onBulkDelet
       calories: log.calories.toString(),
       amount: log.amount.toString(),
       unit: log.unit,
-      mealType: log.mealType
+      mealType: log.mealType,
+      originalAmount: log.amount,
+      originalCalories: log.calories
     });
+  };
+
+  const handleAmountChange = (newAmount: string) => {
+    const newAmountNum = parseFloat(newAmount) || 0;
+    const originalAmountNum = editForm.originalAmount || 1;
+    const originalCaloriesNum = editForm.originalCalories || 0;
+    
+    // Calculate new calories proportionally based on amount change
+    const newCalories = Math.round((originalCaloriesNum * newAmountNum) / originalAmountNum);
+    
+    setEditForm(prev => ({
+      ...prev,
+      amount: newAmount,
+      calories: newCalories.toString()
+    }));
   };
 
   const handleSaveEdit = () => {
@@ -361,13 +380,18 @@ export function FoodLogManager({ foodLogs, onUpdateLog, onDeleteLog, onBulkDelet
             
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <Label htmlFor="edit-calories">Calories</Label>
+                <Label htmlFor="edit-calories">Calories (auto-calculated)</Label>
                 <Input
                   id="edit-calories"
                   type="number"
                   value={editForm.calories}
                   onChange={(e) => setEditForm(prev => ({ ...prev, calories: e.target.value }))}
+                  className="bg-muted"
+                  readOnly
                 />
+                <p className="text-xs text-muted-foreground mt-1">
+                  Calories adjust automatically when you change the amount
+                </p>
               </div>
               <div>
                 <Label htmlFor="edit-meal-type">Meal Type</Label>
@@ -397,7 +421,7 @@ export function FoodLogManager({ foodLogs, onUpdateLog, onDeleteLog, onBulkDelet
                   type="number"
                   step="0.1"
                   value={editForm.amount}
-                  onChange={(e) => setEditForm(prev => ({ ...prev, amount: e.target.value }))}
+                  onChange={(e) => handleAmountChange(e.target.value)}
                 />
               </div>
               <div>
