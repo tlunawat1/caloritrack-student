@@ -9,7 +9,8 @@ import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { FoodLog, MEAL_TYPES } from '@/types';
-import { formatTime, formatDisplayDate } from '@/lib/utils-calories';
+import { formatTime, formatDisplayDate, calculateCalories } from '@/lib/utils-calories';
+import { SAMPLE_FOODS } from '@/data/foods';
 import { Pencil, Trash, Calendar, MagnifyingGlass, Funnel, CheckSquare, Square } from '@phosphor-icons/react';
 
 interface FoodLogManagerProps {
@@ -92,12 +93,27 @@ export function FoodLogManager({ foodLogs, onUpdateLog, onDeleteLog, onBulkDelet
   };
 
   const handleAmountChange = (newAmount: string) => {
-    const newAmountNum = parseFloat(newAmount) || 0;
-    const originalAmountNum = editForm.originalAmount || 1;
-    const originalCaloriesNum = editForm.originalCalories || 0;
+    if (!editingLog) return;
     
-    // Calculate new calories proportionally based on amount change
-    const newCalories = Math.round((originalCaloriesNum * newAmountNum) / originalAmountNum);
+    const newAmountNum = parseFloat(newAmount) || 0;
+    let newCalories = 0;
+
+    // Try to find the food item in the database to get accurate calorie calculation
+    const foodItem = SAMPLE_FOODS.find(food => food.id === editingLog.foodId || food.name === editingLog.foodName);
+    
+    if (foodItem) {
+      // Use the food database for accurate calculation
+      if (foodItem.common_serving && editForm.unit === foodItem.common_serving.unit) {
+        newCalories = Math.round(foodItem.common_serving.calories * newAmountNum);
+      } else {
+        newCalories = calculateCalories(foodItem.calories_per_100g, newAmountNum, editForm.unit);
+      }
+    } else {
+      // Fallback: proportional scaling if food not found in database
+      const originalAmountNum = editForm.originalAmount || 1;
+      const originalCaloriesNum = editForm.originalCalories || 0;
+      newCalories = Math.round((originalCaloriesNum * newAmountNum) / originalAmountNum);
+    }
     
     setEditForm(prev => ({
       ...prev,
@@ -380,14 +396,12 @@ export function FoodLogManager({ foodLogs, onUpdateLog, onDeleteLog, onBulkDelet
             
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <Label htmlFor="edit-calories">Calories (auto-calculated)</Label>
+                <Label htmlFor="edit-calories">Calories</Label>
                 <Input
                   id="edit-calories"
                   type="number"
                   value={editForm.calories}
                   onChange={(e) => setEditForm(prev => ({ ...prev, calories: e.target.value }))}
-                  className="bg-muted"
-                  readOnly
                 />
                 <p className="text-xs text-muted-foreground mt-1">
                   Calories adjust automatically when you change the amount
