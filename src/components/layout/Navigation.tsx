@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { House, Plus, TrendUp, User, List, X } from '@phosphor-icons/react';
+import { House, Plus, TrendUp, User, List, X, NoteBlank } from '@phosphor-icons/react';
 
 interface NavigationProps {
   activeView: string;
@@ -12,10 +12,11 @@ export function Navigation({ activeView, onViewChange }: NavigationProps) {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   const navItems = [
-    { id: 'dashboard', label: 'Dashboard', icon: House },
-    { id: 'log-food', label: 'Log Food', icon: Plus },
-    { id: 'analytics', label: 'Analytics', icon: TrendUp },
-    { id: 'profile', label: 'Profile', icon: User },
+    { id: 'dashboard', label: 'Dashboard', shortLabel: 'Home', icon: House },
+    { id: 'log-food', label: 'Log Food', shortLabel: 'Log', icon: Plus },
+    { id: 'manage-logs', label: 'Manage Logs', shortLabel: 'Manage', icon: NoteBlank },
+    { id: 'analytics', label: 'Analytics', shortLabel: 'Stats', icon: TrendUp },
+    { id: 'profile', label: 'Profile', shortLabel: 'Profile', icon: User },
   ];
 
   const toggleMobileMenu = () => {
@@ -35,7 +36,7 @@ export function Navigation({ activeView, onViewChange }: NavigationProps) {
           </div>
 
           {/* Desktop Navigation */}
-          <div className="hidden md:flex space-x-1">
+          <div className="hidden lg:flex space-x-1">
             {navItems.map(({ id, label, icon: Icon }) => (
               <Button
                 key={id}
@@ -45,6 +46,22 @@ export function Navigation({ activeView, onViewChange }: NavigationProps) {
               >
                 <Icon size={18} />
                 <span>{label}</span>
+              </Button>
+            ))}
+          </div>
+
+          {/* Tablet Navigation - Compact */}
+          <div className="hidden md:flex lg:hidden space-x-1">
+            {navItems.map(({ id, shortLabel, icon: Icon }) => (
+              <Button
+                key={id}
+                variant={activeView === id ? 'default' : 'ghost'}
+                onClick={() => onViewChange(id)}
+                className="flex items-center space-x-1"
+                size="sm"
+              >
+                <Icon size={16} />
+                <span className="text-sm">{shortLabel}</span>
               </Button>
             ))}
           </div>

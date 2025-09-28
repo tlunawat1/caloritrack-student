@@ -6,6 +6,7 @@ import { DailyProgress } from '@/components/dashboard/DailyProgress';
 import { RecentLogs } from '@/components/dashboard/RecentLogs';
 import { MealBreakdown } from '@/components/dashboard/MealBreakdown';
 import { FoodSearch } from '@/components/food-logging/FoodSearch';
+import { FoodLogManager } from '@/components/food-management/FoodLogManager';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -74,6 +75,29 @@ function App() {
     toast.success(`Logged ${log.foodName} (${log.calories} cal)`);
   };
 
+  const handleUpdateLog = (logId: string, updatedData: Partial<FoodLog>) => {
+    setFoodLogs(currentLogs => 
+      (currentLogs || []).map(log => 
+        log.id === logId ? { ...log, ...updatedData } : log
+      )
+    );
+    toast.success('Food log updated successfully');
+  };
+
+  const handleDeleteLog = (logId: string) => {
+    setFoodLogs(currentLogs => 
+      (currentLogs || []).filter(log => log.id !== logId)
+    );
+    toast.success('Food log deleted');
+  };
+
+  const handleBulkDeleteLogs = (logIds: string[]) => {
+    setFoodLogs(currentLogs => 
+      (currentLogs || []).filter(log => !logIds.includes(log.id))
+    );
+    toast.success(`${logIds.length} food logs deleted`);
+  };
+
   const handleSaveProfile = () => {
     if (setUserProfile && userProfile) {
       const updatedProfile = {
@@ -95,7 +119,11 @@ function App() {
         <div className="md:col-span-2">
           <DailyProgress dailySummary={dailySummary} />
         </div>
-        <RecentLogs dailySummary={dailySummary} />
+        <RecentLogs 
+          dailySummary={dailySummary} 
+          onUpdateLog={handleUpdateLog}
+          onDeleteLog={handleDeleteLog}
+        />
         <MealBreakdown dailySummary={dailySummary} />
       </div>
     </PageLayout>
@@ -106,6 +134,17 @@ function App() {
       <div className="max-w-2xl mx-auto">
         <FoodSearch onFoodLog={handleFoodLog} />
       </div>
+    </PageLayout>
+  );
+
+  const renderManageLogs = () => (
+    <PageLayout title="Manage Food Logs" subtitle="Edit, delete, and search your food entries">
+      <FoodLogManager
+        foodLogs={foodLogs || []}
+        onUpdateLog={handleUpdateLog}
+        onDeleteLog={handleDeleteLog}
+        onBulkDelete={handleBulkDeleteLogs}
+      />
     </PageLayout>
   );
 
@@ -241,6 +280,8 @@ function App() {
         return renderDashboard();
       case 'log-food':
         return renderLogFood();
+      case 'manage-logs':
+        return renderManageLogs();
       case 'analytics':
         return renderAnalytics();
       case 'profile':
