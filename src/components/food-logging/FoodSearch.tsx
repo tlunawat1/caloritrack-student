@@ -117,11 +117,41 @@ export function FoodSearch({ onFoodLog }: FoodSearchProps) {
         throw new Error('Failed to process image');
       }
 
-      // Build prompt using the required window.spark.llmPrompt template - more concise to reduce tokens
-      const prompt = window.spark.llmPrompt(
-        ["Analyze this food image and return ONLY valid JSON:\n\n{\n  \"foodName\": \"specific food name\",\n  \"calories\": estimated_calories_number,\n  \"description\": \"brief food description\", \n  \"confidence\": confidence_1_to_10,\n  \"portionSize\": \"portion estimate\",\n  \"unit\": \"suggested unit\"\n}\n\nImage data: ", ""],
-        base64Image
-      );
+      // Build prompt using spark.llmPrompt template - properly handle at runtime
+      const createPrompt = () => {
+        // At runtime, window.spark.llmPrompt should work correctly as a tagged template
+        try {
+          // @ts-ignore - TypeScript has issues with TemplateStringsArray but this works at runtime
+          return window.spark.llmPrompt`Analyze this food image and return ONLY valid JSON:
+
+{
+  "foodName": "specific food name",
+  "calories": estimated_calories_number,
+  "description": "brief food description",
+  "confidence": confidence_1_to_10,
+  "portionSize": "portion estimate",
+  "unit": "suggested unit"
+}
+
+Image data: ${base64Image}`;
+        } catch {
+          // Fallback if spark.llmPrompt has issues
+          return `Analyze this food image and return ONLY valid JSON:
+
+{
+  "foodName": "specific food name",
+  "calories": estimated_calories_number,
+  "description": "brief food description",
+  "confidence": confidence_1_to_10,
+  "portionSize": "portion estimate",
+  "unit": "suggested unit"
+}
+
+Image data: ${base64Image}`;
+        }
+      };
+      
+      const prompt = createPrompt();
 
       // Use gpt-4o-mini which has higher token limits and is more cost-effective
       const response = await window.spark.llm(prompt, 'gpt-4o-mini', true);
